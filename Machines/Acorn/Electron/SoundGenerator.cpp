@@ -33,7 +33,9 @@ void SoundGenerator::apply_samples(std::size_t number_of_samples, Outputs::Speak
 			counter_ = (counter_ + 1) % ((divider_+1) * 2);
 		}
 	} else {
+		// The output is gated low, but the counter keeps running.
 		Outputs::Speaker::fill<action>(target, target + number_of_samples, Outputs::Speaker::MonoSample(0));
+		counter_ = (counter_ + number_of_samples) % ((divider_+1) * 2);
 	}
 }
 template void SoundGenerator::apply_samples<Outputs::Speaker::Action::Mix>(std::size_t, Outputs::Speaker::MonoSample *);
@@ -42,13 +44,16 @@ template void SoundGenerator::apply_samples<Outputs::Speaker::Action::Ignore>(st
 
 void SoundGenerator::set_divider(uint8_t divider) {
 	audio_queue_.enqueue([this, divider]() {
-		divider_ = divider * 32 / clock_rate_divider;
+		// The output toggles every (divider + 1) * 16 us; at 2 MHz / clock_rate_divider
+		// that is (divider + 1) * (32 / clock_rate_divider) samples, i.e. divider_ + 1.
+		divider_ = (unsigned(divider) + 1) * (32 / clock_rate_divider) - 1;
+		counter_ %= (divider_+1) * 2;
 	});
 }
 
 void SoundGenerator::set_is_enabled(bool is_enabled) {
 	audio_queue_.enqueue([this, is_enabled]() {
+		// Sound mode only gates the output; the counter is not reset.
 		is_enabled_ = is_enabled;
-		counter_ = 0;
 	});
 }
