@@ -162,6 +162,8 @@ private:
 	bool mode_40_ = true;
 	bool mode_text_ = false;
 	int mode_ = 0;
+	uint16_t m40_fetch_addr_ = 0;	// real_m5_phase: the address of this microsecond's 40-column fetch
+	bool m40_fetch_valid_ = false;
 	enum class Bpp {
 		One = 1, Two = 2, Four = 4
 	} mode_bpp_ = Bpp::One;

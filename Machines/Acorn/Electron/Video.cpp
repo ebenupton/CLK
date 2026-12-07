@@ -147,6 +147,18 @@ uint8_t VideoOutput::perform(const int h_count, const int v_count) {
 		}
 	}
 	output_length_ += 8;
+
+	// The real ULA (elk-headless, real_m5_phase): in the 40-column modes the counter steps in the
+	// first half of each microsecond, just after that microsecond's fetch, so the byte shown in the
+	// second half is the one at the address before the step, not after it (else every 40-column
+	// line shows its first character last, at the far right).  Only a fetch made in a 40-column
+	// mode is latched; any other case keeps the counter's current address as before.
+	if(!(h_count & 0xf)) {
+		m40_fetch_valid_ = real_m5_phase && mode_40_ && h_count < h_active;
+		m40_fetch_addr_ = byte_addr_;
+	}
+	const uint16_t shown_addr = uint16_t(((mode_40_ && m40_fetch_valid_) ? m40_fetch_addr_ : byte_addr_) | char_row_);
+
 	if(capture && v_count < 313) {
 		const int slot = h_count >> 3;
 		capture->mode[v_count][slot] = uint8_t(mode_);
@@ -163,7 +175,7 @@ uint8_t VideoOutput::perform(const int h_count, const int v_count) {
 			for(int i = 0; i < 8; i++) capture->pix[v_count][h_count + i] = 0;
 		}
 		if(output_ == OutputStage::Pixels && (!mode_40_ || (h_count & 8))) {
-			const uint16_t a = uint16_t(byte_addr_ | char_row_);
+			const uint16_t a = shown_addr;
 			const uint8_t d = ram_[a];
 			capture->addr[v_count][slot] = a;
 			uint8_t *px = &capture->pix[v_count][mode_40_ ? h_count - 8 : h_count];
@@ -189,7 +201,7 @@ uint8_t VideoOutput::perform(const int h_count, const int v_count) {
 		}
 	}
 	if(output_ == OutputStage::Pixels && (!mode_40_ || h_count & 8) && current_output_target_) {
-		const uint8_t data = ram_[byte_addr_ | char_row_];
+		const uint8_t data = ram_[shown_addr];
 
 		switch(mode_bpp_) {
 			case Bpp::One:
