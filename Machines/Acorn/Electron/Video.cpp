@@ -148,13 +148,13 @@ uint8_t VideoOutput::perform(const int h_count, const int v_count) {
 	}
 	output_length_ += 8;
 
-	// The real ULA (elk-headless, real_m5_phase): in the 40-column modes the counter steps in the
+	// The real ULA (elk-headless): in the 40-column modes the counter steps in the
 	// first half of each microsecond, just after that microsecond's fetch, so the byte shown in the
 	// second half is the one at the address before the step, not after it (else every 40-column
 	// line shows its first character last, at the far right).  Only a fetch made in a 40-column
 	// mode is latched; any other case keeps the counter's current address as before.
 	if(!(h_count & 0xf)) {
-		m40_fetch_valid_ = real_m5_phase && mode_40_ && h_count < h_active;
+		m40_fetch_valid_ = mode_40_ && h_count < h_active;
 		m40_fetch_addr_ = byte_addr_;
 	}
 	const uint16_t shown_addr = uint16_t(((mode_40_ && m40_fetch_valid_) ? m40_fetch_addr_ : byte_addr_) | char_row_);
@@ -247,7 +247,7 @@ uint8_t VideoOutput::perform(const int h_count, const int v_count) {
 	if(h_count < h_active) {
 		if(
 			(!mode_40_ && !(h_count & 0x7)) ||
-			(mode_40_ && ((h_count & 0xf) == (real_m5_phase ? 0x0 : 0x8)))
+			(mode_40_ && !(h_count & 0xf))	// (the real ULA's phase, from hardware probes: elk-headless)
 		) {
 			byte_addr_ += 8;
 
@@ -353,7 +353,7 @@ void VideoOutput::write(const int address, const uint8_t value) {
 				case 6:		mode_base_ = 0x6000;	break;
 				// Mode value 7 on a real (issue 6) Electron: MODE 4's display, but the address
 				// wraps to &3000 (pastraiser.com's hardware notes) (elk-headless).
-				case 7:		mode_base_ = real_m5_phase ? 0x3000 : 0x5800;	break;
+				case 7:		mode_base_ = 0x3000;	break;
 				default:	mode_base_ = 0x5800;	break;
 			}
 
